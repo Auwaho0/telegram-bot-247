@@ -5,21 +5,17 @@ from sqlalchemy.ext.asyncio import (
 )
 from app.config import DATABASE_URL
 
-# asyncpg не понимает sslmode в URL. SSL передаём через connect_args.
-ssl_context = ssl.create_default_context()
-ssl_context.check_hostname = False
-ssl_context.verify_mode = ssl.CERT_NONE
+
+# Убираем sslmode из URL, если он там есть (Render, Fly.io и др. добавляют его автоматически)
+db_url = DATABASE_URL.replace("?sslmode=require", "").replace("&sslmode=require", "")
 
 engine = create_async_engine(
-    DATABASE_URL,
+    db_url,
     echo=False,
     pool_pre_ping=True,
     pool_size=3,
     max_overflow=2,
-    connect_args={
-        "ssl": ssl_context,
-        "statement_cache_size": 0,   # обязательно для пулера Neon
-    },
+    connect_args={"ssl": True},  # asyncpg-совместимый способ требовать SSL
 )
 
 async_session = async_sessionmaker(
